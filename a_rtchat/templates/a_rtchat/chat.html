@@ -1,0 +1,144 @@
+{% extends 'layouts/blank.html' %} {% block content %}
+<div
+  class="wrapper block max-w-5xl mx-auto my-10 px-6 flex gap-6 h-[calc(100vh-5rem)] overflow-hidden"
+>
+  <!-- Game Table (2/3 width) -->
+  <div class="flex-1 flex flex-col gap-4">
+    <div class="text-lg font-semibold">
+      Trump is: {{ game.trump_suit|default:"Not set" }}
+    </div>
+    <div
+      id="table"
+      class="flex flex-col items-center gap-5 p-6 bg-green-800 rounded-xl min-h-80 shadow-lg relative"
+      style="background-color: #2e7d32"
+    >
+      <h2 class="text-white text-2xl font-bold">Game Table</h2>
+      <div class="player north absolute top-0 left-1/2 -translate-x-1/2">
+        <div id="north-hand" class="flex gap-2">
+          <!-- Opponent cards (backs or placeholders) -->
+        </div>
+      </div>
+      <div class="player east absolute right-0 top-1/2 -translate-y-1/2">
+        <div id="east-hand" class="flex gap-2">
+          <!-- Opponent cards -->
+        </div>
+      </div>
+      <div class="player south absolute bottom-0 left-1/2 -translate-x-1/2">
+        <div id="south-hand" class="flex gap-2">
+          <!-- Your cards (clickable) -->
+        </div>
+      </div>
+      <div class="player west absolute left-0 top-1/2 -translate-y-1/2">
+        <div id="west-hand" class="flex gap-2">
+          <!-- Partner cards -->
+        </div>
+      </div>
+      <div
+        id="played-cards"
+        class="flex justify-center gap-3 min-h-40 border-2 border-dashed border-white p-4 rounded-lg absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+      >
+        <!-- Played cards -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Chat Window: 1/3 width -->
+  <div
+    class="w-1/3 flex flex-col bg-gray-800 rounded-2xl shadow-2xl h-full min-h-96"
+  >
+    <div
+      class="flex justify-center text-emerald-400 bg-gray-800 p-2 sticky top-0 z-10 text-sm font-medium"
+    >
+      <div id="online-icon"></div>
+      <span id="online-count" class="pr-1"></span> online
+    </div>
+    <div id="chat_container" class="flex-1 p-4 overflow-y-auto flex flex-col">
+      <ul id="chat_messages" class="flex flex-col gap-2 mt-auto">
+        {% for message in chat_messages %}
+        <div></div>
+        {% include 'a_rtchat/chat_message.html' %} {% endfor %}
+      </ul>
+    </div>
+    <div class="sticky bottom-0 z-10 p-2 bg-gray-800">
+      <form
+        id="chat_message_form"
+        class="w-full"
+        hx-ext="ws"
+        ws-connect="/ws/chatroom/public-chat"
+        ws-send
+        _="on htmx:wsAfterSend reset() me"
+      >
+        {% csrf_token %} {{ form }}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block javascript %}
+<script>
+  function scrollToBottom() {
+    const chatContainer = document.getElementById("chat_container");
+    if (chatContainer) {
+      chatContainer.scrollTop = chatContainer.scrollHeight;
+    }
+  }
+
+  // Run scrollToBottom after DOM is fully loaded
+  document.addEventListener("DOMContentLoaded", () => {
+    scrollToBottom();
+  });
+
+  // Run scrollToBottom after HTMX is fully loaded (in case HTMX modifies the DOM)
+  document.addEventListener("htmx:load", () => {
+    scrollToBottom();
+  });
+
+  // Observe changes to chat_messages to auto-scroll on new messages
+  const chatMessages = document.getElementById("chat_messages");
+  if (chatMessages) {
+    const observer = new MutationObserver(scrollToBottom);
+    observer.observe(chatMessages, { childList: true });
+  }
+
+  // Scroll to bottom after HTMX WebSocket message is received
+  document.addEventListener("htmx:wsAfterMessage", scrollToBottom);
+
+  {% comment %} const gameWs = new WebSocket(
+    `ws://${window.location.host}/ws/game/{{ game.game_id }}`
+  );
+
+  function updateGameTable(state) {
+    // Update game table (as in previous response)
+    state.players.forEach((player) => {
+      const handDiv = document.getElementById(
+        `${["north", "east", "south", "west"][player.position]}-hand`
+      );
+      handDiv.innerHTML = "";
+      player.hand.forEach((card) => {
+        const img = document.createElement("img");
+        img.src = player.is_self
+          ? `https://deckofcardsapi.com/static/img/${card}.png`
+          : "/static/card-back.png";
+        img.className = "w-16 h-24 object-contain";
+        if (player.is_self) {
+          img.onclick = () =>
+            gameWs.send(JSON.stringify({ action: "play_card", card: card }));
+        }
+        handDiv.appendChild(img);
+      });
+    });
+    document.querySelector(".text-lg.font-semibold").textContent = `Trump is: ${
+      state.trump_suit || "Not set"
+    }`;
+  }
+
+  function handleGameUpdate(payload) {
+    if (payload.action === "card_played") {
+      const playedCardsDiv = document.getElementById("played-cards");
+      const img = document.createElement("img");
+      img.src = `https://deckofcardsapi.com/static/img/${payload.card}.png`;
+      img.className = "w-16 h-24 object-contain";
+      playedCardsDiv.appendChild(img);
+    }
+  } {% endcomment %}
+</script>
+{% endblock %}
