@@ -2,46 +2,14 @@
 <div
   class="wrapper block max-w-5xl mx-auto my-10 px-6 flex gap-6 h-[calc(100vh-5rem)] overflow-hidden"
 >
-  <!-- Game Table (2/3 width) -->
-  <div class="flex-1 flex flex-col gap-4">
-    <div class="text-lg font-semibold">
-      Trump is: {{ game.trump_suit|default:"Not set" }}
-    </div>
-    <div
-      id="table"
-      class="flex flex-col items-center gap-5 p-6 bg-green-800 rounded-xl min-h-80 shadow-lg relative"
-      style="background-color: #2e7d32"
-    >
-      <h2 class="text-white text-2xl font-bold">Game Table</h2>
-      <div class="player north absolute top-0 left-1/2 -translate-x-1/2">
-        <div id="north-hand" class="flex gap-2">
-          <!-- Opponent cards (backs or placeholders) -->
-        </div>
-      </div>
-      <div class="player east absolute right-0 top-1/2 -translate-y-1/2">
-        <div id="east-hand" class="flex gap-2">
-          <!-- Opponent cards -->
-        </div>
-      </div>
-      <div class="player south absolute bottom-0 left-1/2 -translate-x-1/2">
-        <div id="south-hand" class="flex gap-2">
-          <!-- Your cards (clickable) -->
-        </div>
-      </div>
-      <div class="player west absolute left-0 top-1/2 -translate-y-1/2">
-        <div id="west-hand" class="flex gap-2">
-          <!-- Partner cards -->
-        </div>
-      </div>
-      <div
-        id="played-cards"
-        class="flex justify-center gap-3 min-h-40 border-2 border-dashed border-white p-4 rounded-lg absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
-      >
-        <!-- Played cards -->
-      </div>
-    </div>
-  </div>
-
+  <!-- Game Room Block -->
+  {% if game.game_id %}
+  <!---->
+  {% include 'a_rtchat/game_room.html' %} {% else %}
+  <div>No game ID</div>
+  {% endif %}
+  <!-- -->
+  {% comment %} {% block content_inner %}{% endblock %} {% endcomment %}
   <!-- Chat Window: 1/3 width -->
   <div
     class="w-1/3 flex flex-col bg-gray-800 rounded-2xl shadow-2xl h-full min-h-96"
@@ -74,71 +42,155 @@
   </div>
 </div>
 {% endblock %} {% block javascript %}
+<style>
+  .no-outline {
+    border: none;
+    outline: none;
+    box-shadow: none;
+  }
+  #turn-indicator {
+    margin-top: 4px;
+    font-weight: bold;
+  }
+  #turn-indicator.your-turn {
+    color: #00ff00;
+  }
+  #turn-indicator.other-turn {
+    color: #ff0000;
+  }
+</style>
 <script>
-  function scrollToBottom() {
-    const chatContainer = document.getElementById("chat_container");
-    if (chatContainer) {
-      chatContainer.scrollTop = chatContainer.scrollHeight;
-    }
-  }
-
-  // Run scrollToBottom after DOM is fully loaded
-  document.addEventListener("DOMContentLoaded", () => {
-    scrollToBottom();
-  });
-
-  // Run scrollToBottom after HTMX is fully loaded (in case HTMX modifies the DOM)
-  document.addEventListener("htmx:load", () => {
-    scrollToBottom();
-  });
-
-  // Observe changes to chat_messages to auto-scroll on new messages
-  const chatMessages = document.getElementById("chat_messages");
-  if (chatMessages) {
-    const observer = new MutationObserver(scrollToBottom);
-    observer.observe(chatMessages, { childList: true });
-  }
-
-  // Scroll to bottom after HTMX WebSocket message is received
-  document.addEventListener("htmx:wsAfterMessage", scrollToBottom);
-
-  {% comment %} const gameWs = new WebSocket(
-    `ws://${window.location.host}/ws/game/{{ game.game_id }}`
-  );
-
-  function updateGameTable(state) {
-    // Update game table (as in previous response)
-    state.players.forEach((player) => {
-      const handDiv = document.getElementById(
-        `${["north", "east", "south", "west"][player.position]}-hand`
-      );
-      handDiv.innerHTML = "";
-      player.hand.forEach((card) => {
-        const img = document.createElement("img");
-        img.src = player.is_self
-          ? `https://deckofcardsapi.com/static/img/${card}.png`
-          : "/static/card-back.png";
-        img.className = "w-16 h-24 object-contain";
-        if (player.is_self) {
-          img.onclick = () =>
-            gameWs.send(JSON.stringify({ action: "play_card", card: card }));
+      function scrollToBottom() {
+        const chatContainer = document.getElementById("chat_container");
+        if (chatContainer) {
+          chatContainer.scrollTop = chatContainer.scrollHeight;
         }
-        handDiv.appendChild(img);
-      });
-    });
-    document.querySelector(".text-lg.font-semibold").textContent = `Trump is: ${
-      state.trump_suit || "Not set"
-    }`;
-  }
+      }
 
-  function handleGameUpdate(payload) {
-    if (payload.action === "card_played") {
-      const playedCardsDiv = document.getElementById("played-cards");
-      const img = document.createElement("img");
-      img.src = `https://deckofcardsapi.com/static/img/${payload.card}.png`;
-      img.className = "w-16 h-24 object-contain";
-      playedCardsDiv.appendChild(img);
+      // Run scrollToBottom after DOM is fully loaded
+      document.addEventListener("DOMContentLoaded", () => {
+        scrollToBottom();
+      });
+
+      // Run scrollToBottom after HTMX is fully loaded (in case HTMX modifies the DOM)
+      document.addEventListener("htmx:load", () => {
+        scrollToBottom();
+      });
+
+      // Observe changes to chat_messages to auto-scroll on new messages
+      const chatMessages = document.getElementById("chat_messages");
+      if (chatMessages) {
+        const observer = new MutationObserver(scrollToBottom);
+        observer.observe(chatMessages, { childList: true });
+      }
+
+      // Scroll to bottom after HTMX WebSocket message is received
+      document.addEventListener("htmx:wsAfterMessage", scrollToBottom);
+
+      // Game room websocket
+      {% if game.game_id %}
+        const gameWs = new WebSocket(`ws://${window.location.host}/ws/game/{{ game.game_id }}`);
+        const startGameBtn = document.getElementById('start-game-btn');
+
+        gameWs.onopen = function() {
+            console.log("WebSocket connection opened");
+        };
+        gameWs.onerror = function(error) {
+            console.error("WebSocket error:", error);
+        };
+        gameWs.onclose = function(event) {
+            console.log("WebSocket closed:", event.code, event.reason);
+        };
+
+        gameWs.onmessage = function(event) {
+            console.log("Received WebSocket message:", event.data);
+            try {
+              const data = JSON.parse(event.data);
+              if (data.type === "game_state") {
+                  updateGameTable(data.payload);
+                  updatePlayerList(data.payload.players); // Update player list
+                  checkStartButton(data.payload.players.length); // Enable button if 4 players
+              } else if (data.type === "game_update") {
+                  handleGameUpdate(data.payload);
+              }
+            } catch (e) {
+              console.error("Failed to parse WebSocket message:", e, event.data);
+            }
+        };
+
+    startGameBtn.addEventListener('click', () => {
+            gameWs.send(JSON.stringify({ action: 'start_game' }));
+            startGameBtn.disabled = true; // Disable after clicking
+        });
+
+    function updateGameTable(state) {
+        console.log("Updating game table with state:", state);
+        state.players.forEach(player => {
+            const handDiv = document.getElementById(`${['north', 'east', 'south', 'west'][player.position]}-hand`);
+            if (handDiv) {
+                handDiv.innerHTML = '';
+                player.hand.forEach(card => {
+                    const img = document.createElement('img');
+                    img.src = player.is_self ? `https://deckofcardsapi.com/static/img/${card}.png` : 'https://deckofcardsapi.com/static/img/back.png';
+                    img.className = 'w-16 h-24 object-contain ' + (player.is_self ? '' : 'no-outline');
+                    if (player.is_self) {
+                        img.onclick = () => gameWs.send(JSON.stringify({ action: 'play_card', card: card }));
+                    }
+                    handDiv.appendChild(img);
+                });
+            }
+        });
+        const header = document.getElementById('game-header');
+        if (header) {
+            const trumpElement = header.querySelector('.trump-text');
+            if (trumpElement) {
+                trumpElement.textContent = `Trump is: ${state.trump_suit || 'Not set'}`;
+            } else {
+                console.log("Trump-text element not found");
+            }
+            const turnIndicator = document.getElementById('turn-indicator');
+            if (turnIndicator) {
+                const currentTurn = state.current_turn;
+                const yourPosition = state.players.find(p => p.is_self)?.position;
+                if (yourPosition !== undefined) {
+                    turnIndicator.textContent = currentTurn === yourPosition
+                        ? 'Turn: Your turn'
+                        : `Turn: Player at position ${currentTurn}`;
+                } else {
+                    turnIndicator.textContent = 'Turn: Unknown player';
+                }
+            } else {
+                console.log("Turn-indicator element not found");
+            }
+        }
     }
-  } {% endcomment %}
+
+    function handleGameUpdate(payload) {
+        if (payload.action === 'card_played') {
+            const playedCardsDiv = document.getElementById('played-cards');
+            const img = document.createElement('img');
+            img.src = `https://deckofcardsapi.com/static/img/${payload.card}.png`;
+            img.className = 'w-16 h-24 object-contain';
+            playedCardsDiv.appendChild(img);
+        }
+    }
+
+  document.addEventListener('DOMContentLoaded', () => {
+      const gameWs = new WebSocket(`ws://${window.location.host}/ws/game/{{ game.game_id }}`);
+      gameWs.onmessage = function(event) {
+          console.log("Raw WebSocket data:", event.data);
+          try {
+              const data = JSON.parse(event.data);
+              if (data.type === "game_state") {
+                  updateGameTable(data.payload);
+              } else if (data.type === "game_update") {
+                  handleGameUpdate(data.payload);
+              }
+          } catch (e) {
+              console.error("Failed to parse WebSocket message:", e, event.data);
+          }
+      }; // Close onmessage function
+  }); // Close addEventListener function
+    {% endif %}
 </script>
 {% endblock %}

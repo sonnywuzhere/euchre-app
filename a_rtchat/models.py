@@ -22,20 +22,20 @@ class Meta:
     ordering = ['-created']
 
 # Models for Euchre Game 
+class GameRoom(models.Model):
+    game_id = models.CharField(max_length=50, unique=True)
+    status = models.CharField(max_length=20, choices=[('waiting', 'Waiting'), ('active', 'Active'), ('finished', 'Finished')])
+    trump_suit = models.CharField(max_length=10, null=True, blank=True)
+    dealer_position = models.IntegerField(null=True, blank=True)
+    current_turn = models.IntegerField(null=True, blank=True)
+    users_online = models.ManyToManyField(User, related_name='online_games', blank=True)  # For online count in game
 
-# class GameRoom(models.Model):
-#     # for storing Deck of Cards API deck_id
-#     game_id = models.CharField(max_length=50, unique=True)
-#     status = models.CharField(max_length=20, choices=[('waiting', 'Waiting'), ('active', 'Active'), ('finished', 'Finished')])
-#     trump_suit = models.CharField(max_length=10, null=True, blank=True)
-#     dealer_position = models.IntegerField(null=True, blank=True)
-#     current_turn = models.IntegerField(null=True, blank=True)
-#     users_online = models.ManyToManyField(User, related_name='online_games')
+class Player(models.Model):
+    game = models.ForeignKey(GameRoom, on_delete=models.CASCADE)
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    position = models.IntegerField(choices=[(0, 'North'), (1, 'East'), (2, 'South'), (3, 'West')])
+    hand = models.JSONField(default=list)  # e.g., ["AS", "KH"]
+    score = models.IntegerField(default=0)
 
-# class Player(models.Model):
-#     game = models.ForeignKey(GameRoom, on_delete=models.CASCADE)
-#     user = models.ForeignKey(User, on_delete=models.CASCADE)
-#     position = models.IntegerField(choices=[(0, 'North'), (1, 'East'), (2, 'South'), (3, 'West')])
-#     # store card codes from API 
-#     hand = models.JSONField(default=list)
-#     score = models.IntegerField(default=0)
+    class Meta:
+        unique_together = [('game', 'user')]

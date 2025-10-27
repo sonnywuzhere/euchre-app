@@ -1,0 +1,65 @@
+{% load static %}
+<!-- a_rtchat/templates/a_rtchat/game_room_content.html -->
+<div class="flex-1 flex flex-col gap-4">
+  <div id="game-header" class="text-lg font-semibold">
+    {% if game.game_id %}
+    <p>Let's play Euchre!</p>
+    <div class="text-sm text-black-400">Game id: {{ game.game_id }}</div>
+    <div id="player-list" class="text-sm text-black-300 mt-2">
+      {% for player in game.player_set.all %}
+      <div>Player {{ player.position|add:1 }}: {{ player.user.username }}</div>
+      {% empty %}
+      <div>No players yet</div>
+      {% endfor %}
+    </div>
+    <div class="trump-text"></div>
+    <div id="turn-indicator" class="text-sm text-gray-300">
+      Turn: Biding time...
+    </div>
+    <button
+      id="start-game-btn"
+      class="mt-2 px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-400"
+      disabled
+    >
+      Start Game
+    </button>
+    {% endif %}
+  </div>
+  <div
+    id="table"
+    class="flex flex-col items-center gap-5 p-6 bg-green-800 rounded-xl min-h-96 shadow-lg relative"
+    style="background-color: #2e7d32; position: relative; z-index: 0"
+  >
+    <h2 class="text-white text-2xl font-bold">Game Table</h2>
+    <div class="player north absolute top-0 left-1/2 -translate-x-1/2 z-10">
+      <div id="north-hand" class="flex gap-2">
+        <!-- Horizontal, upright -->
+      </div>
+    </div>
+    <div class="player east absolute right-0 top-1/2 -translate-y-1/2 z-10">
+      <div
+        id="east-hand"
+        class="flex gap-2 rotate-90 origin-bottom-left"
+        style="transform-origin: bottom left"
+      >
+        <!-- Horizontal line, rotated 90 degrees -->
+      </div>
+    </div>
+    <div
+      class="player south absolute bottom-0 left-0 w-full flex justify-center z-20"
+    >
+      <div id="south-hand" class="flex gap-2 z-20 flex-wrap justify-center">
+        <!-- Horizontal, upright -->
+      </div>
+    </div>
+    <div class="player west absolute left-2 top-1/2 -translate-y-1/2 z-10">
+      <div id="west-hand" class="flex gap-2 rotate-90 origin-bottom-right">
+        <!-- Horizontal line, rotated 90 degrees -->
+      </div>
+    </div>
+    <div
+      id="played-cards"
+      class="flex justify-center gap-3 min-h-40 border-2 border-dashed border-white p-4 rounded-lg absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10"
+    ></div>
+  </div>
+</div>
